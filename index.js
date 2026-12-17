@@ -74,7 +74,11 @@ const schemaClassificacao = {
       'categoria',
       'status',
       'relevancia'
-   async function gerarComRetry(prompt) {
+    ]
+  }
+};
+
+async function gerarComRetry(prompt) {
   const modelos = [
     'gemini-3.5-flash-lite',
     'gemini-3.0-flash',
@@ -102,11 +106,6 @@ const schemaClassificacao = {
     }
   }
   throw new Error('Todos os modelos Gemini estão temporariamente congestionados.');
-}
-      }
-      throw err;
-    }
-  }
 }
 
 async function executarColeta() {
@@ -164,7 +163,7 @@ async function executarColeta() {
     }))
   )}`;
 
-  const response = await gerarComRetry(prompt, 3);
+  const response = await gerarComRetry(prompt);
 
   const classificacoes = JSON.parse(response.text);
   const paraSalvar = classificacoes
