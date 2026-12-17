@@ -1,0 +1,19 @@
+{
+  "name": "coletor-vasco",
+  "version": "1.0.0",
+  "description": "Coletor automatizado de noticias do Vasco da Gama com Gemini e Supabase",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^0.1.1",
+    "@supabase/supabase-js": "^2.45.0",
+    "dotenv": "^16.4.5",
+    "rss-parser": "^3.13.0"
+  }
+}
