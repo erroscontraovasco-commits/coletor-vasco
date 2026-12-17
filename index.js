@@ -74,15 +74,17 @@ const schemaClassificacao = {
       'categoria',
       'status',
       'relevancia'
-    ]
-  }
-};
+   async function gerarComRetry(prompt) {
+  const modelos = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.0-flash',
+    'gemini-2.5-flash-lite'
+  ];
 
-async function gerarComRetry(prompt, tentativas = 3) {
-  for (let i = 1; i <= tentativas; i++) {
+  for (const modelo of modelos) {
     try {
       return await ai.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: modelo,
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -92,11 +94,15 @@ async function gerarComRetry(prompt, tentativas = 3) {
       });
     } catch (err) {
       const msg = err.message || '';
-      const ehTemporario = msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('429');
-      if (ehTemporario && i < tentativas) {
-        console.log(`Pico de demanda no Gemini (tentativa ${i}/${tentativas}). Aguardando 3s...`);
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+      if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('429') || msg.includes('404')) {
+        console.log(`Modelo ${modelo} indisponível, tentando próximo...`);
         continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('Todos os modelos Gemini estão temporariamente congestionados.');
+}
       }
       throw err;
     }
