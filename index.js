@@ -78,6 +78,31 @@ const schemaClassificacao = {
   }
 };
 
+async function gerarComRetry(prompt, tentativas = 3) {
+  for (let i = 1; i <= tentativas; i++) {
+    try {
+      return await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: schemaClassificacao,
+          temperature: 0.2
+        }
+      });
+    } catch (err) {
+      const msg = err.message || '';
+      const ehTemporario = msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('429');
+      if (ehTemporario && i < tentativas) {
+        console.log(`Pico de demanda no Gemini (tentativa ${i}/${tentativas}). Aguardando 3s...`);
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 async function executarColeta() {
   const itensBrutos = [];
 
@@ -133,15 +158,7 @@ async function executarColeta() {
     }))
   )}`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3.5-flash-lite',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: schemaClassificacao,
-      temperature: 0.2
-    }
-  });
+  const response = await gerarComRetry(prompt, 3);
 
   const classificacoes = JSON.parse(response.text);
   const paraSalvar = classificacoes
@@ -162,37 +179,4 @@ async function executarColeta() {
   if (paraSalvar.length > 0) {
     const { error } = await supabase
       .from('noticias')
-      .upsert(paraSalvar, { onConflict: 'url_fonte' });
-    if (error) throw new Error(error.message);
-  }
-
-  return { salvas: paraSalvar.length, msg: 'Coleta concluída com sucesso.' };
-}
-
-const PORT = process.env.PORT || 3000;
-const TOKEN_SECRETO = process.env.CRON_SECRET || 'vasco1898';
-
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
-
-  if (url.pathname === '/executar') {
-    if (url.searchParams.get('token') !== TOKEN_SECRETO) {
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ erro: 'Token inválido' }));
-    }
-
-    try {
-      const resultado = await executarColeta();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify(resultado));
-    } catch (err) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ erro: err.message }));
-    }
-  }
-
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Coletor Radar Cruzmaltino ativo.');
-});
-
-server.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
+      .upsert(para
